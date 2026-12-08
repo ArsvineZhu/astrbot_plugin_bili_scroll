@@ -1,5 +1,6 @@
 import asyncio
 import base64
+from contextlib import asynccontextmanager
 import importlib.util
 import io
 import json
@@ -7,6 +8,7 @@ import sys
 import tempfile
 import types
 import unittest
+from unittest.mock import patch
 import zipfile
 from pathlib import Path
 
@@ -98,9 +100,61 @@ class SearchProviderCompatibilityTests(unittest.TestCase):
                 },
             ]
         }
-        result = self.module.WebSearchMixin._format_grok_response(data)
+        result = self.module.WebSearchMixin._format_responses(data)
         self.assertIn("这是搜索结论。", result)
         self.assertEqual(result.count("https://example.com/a"), 1)
+
+    def test_deepseek_search_sources_are_included(self):
+        data = {
+            "output": [
+                {"type": "web_search_call", "action": {"sources": [
+                    {"title": "Python", "url": "https://python.org"},
+                ]}},
+                {"type": "message", "content": [{"type": "output_text", "text": "搜索结果"}]},
+            ]
+        }
+        result = self.module.WebSearchMixin._format_responses(data)
+        self.assertIn("[Python](https://python.org)", result)
+
+    def test_deepseek_flash_search_uses_native_web_tool(self):
+        captured = {}
+
+        class Response:
+            status = 200
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_args):
+                pass
+
+            async def json(self, **_kwargs):
+                return {
+                    "status": "completed",
+                    "usage": {"server_tool_use": {"tool_search": 1}},
+                    "output": [{"type": "message", "content": [{"type": "output_text", "text": "结果"}]}],
+                }
+
+        class Session:
+            def post(self, url, *, json, **_kwargs):
+                captured.update(url=url, payload=json)
+                return Response()
+
+        @asynccontextmanager
+        async def session(_config):
+            yield Session()
+
+        class Bot(self.module.WebSearchMixin):
+            config = {}
+
+        with patch.object(self.module, "plugin_http_session", session):
+            result = asyncio.run(Bot()._search_responses("测试搜索", "token", "deepseek"))
+
+        self.assertEqual(result, "结果")
+        self.assertEqual(captured["url"], "https://api.deepseek.com/v1/responses")
+        self.assertEqual(captured["payload"]["model"], "deepseek-flash")
+        self.assertEqual(captured["payload"]["tools"], [{"type": "deepseek_web_search"}])
+        self.assertEqual(captured["payload"]["reasoning"], {"effort": "none"})
 
 
 class NovelAICompatibilityTests(unittest.TestCase):
@@ -194,6 +248,7 @@ class ProviderConfigSchemaTests(unittest.TestCase):
         schema = json.loads((ROOT / "_conf_schema.json").read_text(encoding="utf-8"))
         self.assertIn("firecrawl", schema["WEB_SEARCH_BACKEND"]["options"])
         self.assertIn("grok", schema["WEB_SEARCH_BACKEND"]["options"])
+        self.assertIn("deepseek", schema["WEB_SEARCH_BACKEND"]["options"])
         self.assertIn("novelai", schema["IMAGE_GEN_BACKEND"]["options"])
 
 

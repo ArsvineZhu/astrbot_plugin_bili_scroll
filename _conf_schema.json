@@ -2596,11 +2596,12 @@
     "description": "【联网搜索】搜索后端",
     "type": "string",
     "default": "tavily",
-    "hint": "Firecrawl 返回网页摘要；Grok 使用 xAI Responses API 的原生 web_search。",
+    "hint": "DeepSeek 使用 Flash 联网搜索；Firecrawl 返回网页摘要；Grok 使用 xAI Responses API。",
     "options": [
       "tavily",
       "firecrawl",
       "grok",
+      "deepseek",
       "perplexity",
       "bocha",
       "custom"
@@ -2622,16 +2623,16 @@
     "description": "【联网搜索】搜索 API Base URL（可选）",
     "type": "string",
     "default": "",
-    "hint": "留空使用后端官方地址；Firecrawl/Grok/custom 可填写兼容代理或自建地址。",
+    "hint": "留空使用后端官方地址；Firecrawl/Grok/DeepSeek/custom 可填写兼容代理或自建地址。",
     "condition": {
       "ENABLE_WEB_SEARCH": true
     }
   },
   "WEB_SEARCH_MODEL": {
-    "description": "【联网搜索】搜索模型名（Grok / custom / perplexity）",
+    "description": "【联网搜索】搜索模型名（DeepSeek / Grok / custom / perplexity）",
     "type": "string",
     "default": "",
-    "hint": "Grok 默认 grok-4.6；Perplexity 默认 sonar；custom 按你的接口填写。",
+    "hint": "DeepSeek 默认 deepseek-flash；Grok 默认 grok-4.6；Perplexity 默认 sonar；custom 按你的接口填写。",
     "condition": {
       "ENABLE_WEB_SEARCH": true
     }

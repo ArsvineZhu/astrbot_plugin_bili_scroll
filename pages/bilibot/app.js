@@ -449,7 +449,7 @@ const MOCK_FIELDS = {
   EMBED_MODEL: ["【高级·记忆】Embedding 模型名称", "string", "text-embedding-3-small"],
   VIDEO_VISION_PROVIDER_ID: ["【高级·视觉】视频分析模型提供商", "string", "default"],
   ENABLE_WEB_SEARCH: ["【高级·联网搜索】启用联网搜索", "bool", true],
-  WEB_SEARCH_BACKEND: ["【高级·联网搜索】搜索后端", "string", "builtin", ["builtin", "custom", "perplexity"]],
+  WEB_SEARCH_BACKEND: ["【高级·联网搜索】搜索后端", "string", "tavily", ["tavily", "firecrawl", "grok", "deepseek", "perplexity", "bocha", "custom"]],
   COOKIE_AUTO_REFRESH: ["【系统】Cookie过期自动刷新", "bool", true],
   COOKIE_CHECK_INTERVAL: ["【系统】Cookie检查间隔（小时）", "int", 6],
   ENABLE_WEEKLY_SUMMARY: ["【总结·周总结】启用每周总结", "bool", true],
@@ -1286,7 +1286,7 @@ const OPTION_LABELS = {
   MEMORY_ISOLATION_MODE: { isolated: "严格隔离", safe_share: "安全共享" },
   ABUSE_ALERT_MODE: { off: "关闭", log: "仅记录日志", qq: "QQ 通知" },
   DAILY_SUMMARY_MODE: { off: "仅存档", qq: "发送到 QQ", bili: "发布到 B 站", both: "QQ + B 站" },
-  WEB_SEARCH_BACKEND: { tavily: "Tavily", perplexity: "Perplexity", bocha: "博查", custom: "自定义接口" },
+  WEB_SEARCH_BACKEND: { tavily: "Tavily", firecrawl: "Firecrawl", grok: "Grok", deepseek: "DeepSeek", perplexity: "Perplexity", bocha: "博查", custom: "自定义接口" },
   VIDEO_VISION_FORMAT: { none: "截帧分析", gemini: "Gemini 视频接口", qwen: "通义千问视频接口" },
 };
 

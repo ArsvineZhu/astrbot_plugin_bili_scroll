@@ -1,4 +1,4 @@
-"""联网搜索：Tavily / Firecrawl / Grok / Perplexity / 博查 / 自定义后端。"""
+"""联网搜索：Tavily / Firecrawl / Grok / DeepSeek / Perplexity / 博查 / 自定义后端。"""
 import re
 import json
 import time
@@ -61,8 +61,8 @@ class WebSearchMixin:
                 result = await self._search_tavily(query, api_key, max_results)
             elif backend == "firecrawl":
                 result = await self._search_firecrawl(query, api_key, max_results)
-            elif backend in ("grok", "xai"):
-                result = await self._search_grok(query, api_key)
+            elif backend in ("grok", "xai", "deepseek"):
+                result = await self._search_responses(query, api_key, backend)
             elif backend == "perplexity":
                 result = await self._search_perplexity(query, max_results)
             elif backend == "bocha":
@@ -143,8 +143,8 @@ class WebSearchMixin:
         return self._format_firecrawl_results(data, max_results)
 
     @staticmethod
-    def _format_grok_response(data: dict) -> str:
-        """Extract final text and URL citations from an xAI Responses payload."""
+    def _format_responses(data: dict) -> str:
+        """Extract final text and URL citations from a Responses payload."""
         if not isinstance(data, dict):
             return ""
         texts = []
@@ -165,6 +165,10 @@ class WebSearchMixin:
         if isinstance(direct_text, str) and direct_text.strip():
             texts.append(direct_text.strip())
         for output in data.get("output", []) or []:
+            if isinstance(output, dict) and output.get("type") == "web_search_call":
+                action = output.get("action") or {}
+                for source in action.get("sources", []) if isinstance(action, dict) else []:
+                    add_citation(source)
             if not isinstance(output, dict) or output.get("type") != "message":
                 continue
             for block in output.get("content", []) or []:
@@ -187,24 +191,29 @@ class WebSearchMixin:
             text = f"{text}\n\n相关来源：\n{sources}" if text else sources
         return text
 
-    async def _search_grok(self, query: str, api_key: str) -> str:
-        base_url = str(self.config.get("WEB_SEARCH_API_BASE", "") or "https://api.x.ai/v1").strip().rstrip("/")
+    async def _search_responses(self, query: str, api_key: str, backend: str) -> str:
+        deepseek = backend == "deepseek"
+        default_base = "https://api.deepseek.com/v1" if deepseek else "https://api.x.ai/v1"
+        base_url = str(self.config.get("WEB_SEARCH_API_BASE", "") or default_base).strip().rstrip("/")
         if base_url.lower().endswith("/responses"):
             url = base_url
         else:
             if not base_url.lower().endswith("/v1"):
                 base_url = f"{base_url}/v1"
             url = f"{base_url}/responses"
-        model = str(self.config.get("WEB_SEARCH_MODEL", "") or "grok-4.6").strip()
+        default_model = "deepseek-flash" if deepseek else "grok-4.6"
+        model = str(self.config.get("WEB_SEARCH_MODEL", "") or default_model).strip()
         payload = {
             "model": model,
             "input": [{
                 "role": "user",
                 "content": f"请联网搜索并用中文简洁回答，保留关键来源；正文尽量控制在300字以内。\n\n问题：{query}",
             }],
-            "tools": [{"type": "web_search"}],
+            "tools": [{"type": "deepseek_web_search" if deepseek else "web_search"}],
             "max_output_tokens": 600,
         }
+        if deepseek:
+            payload["reasoning"] = {"effort": "none"}
         async with plugin_http_session(self.config) as s:
             async with s.post(
                 url,
@@ -214,10 +223,16 @@ class WebSearchMixin:
             ) as r:
                 if r.status != 200:
                     body = await r.text()
-                    logger.warning(f"[BiliBot] Grok 搜索 HTTP {r.status}: {body[:300]}")
+                    logger.warning(f"[BiliBot] {backend} 搜索 HTTP {r.status}: {body[:300]}")
                     return ""
                 data = await r.json(content_type=None)
-        return self._format_grok_response(data)
+        if data.get("status") == "failed":
+            logger.warning(f"[BiliBot] {backend} 搜索生成失败")
+            return ""
+        if deepseek and not (data.get("usage", {}).get("server_tool_use", {}).get("tool_search", 0)):
+            logger.warning("[BiliBot] DeepSeek 没有执行联网搜索")
+            return ""
+        return self._format_responses(data)
 
     async def _search_tavily(self, query: str, api_key: str, max_results: int) -> str:
         payload = {"query": query, "max_results": max_results, "search_depth": "basic", "include_answer": True}

@@ -9,7 +9,7 @@ desc: >-
 version: 2.1.4
 author: GuHan-OvO
 license: AGPL-3.0-or-later
-repo: "https://github.com/GuHan-OvO/astrbot_plugin_bili_scroll"
+repo: "https://github.com/ArsvineZhu/astrbot_plugin_bili_scroll"
 astrbot_version: ">=4.28.1"
 support_platforms:
   - aiocqhttp
